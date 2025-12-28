@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+git_source(:github) { |repo| "https://github.com/#{repo}.git" }
+
+ruby "3.3.0"
+
+gem "rails", "~> 7.1.0"
+gem "pg", "~> 1.5"
+gem "puma", "~> 6.0"
+
+# API
+gem "jsonapi-serializer"
+
+# Authentication & Security
+gem "attr_encrypted", "~> 3.1"
+gem "bcrypt", "~> 3.1"
+
+# HTTP Client
+gem "httparty", "~> 0.21.0"
+gem "net-http"
+
+# Background Jobs
+gem "sidekiq", "~> 7.0"
+gem "redis", "~> 5.0"
+
+# Monitoring & Logging
+gem "rails_semantic_logger", "~> 4.15"
+
+# Testing
+group :development, :test do
+  gem "rspec-rails", "~> 6.0"
+  gem "factory_bot_rails"
+  gem "faker"
+  gem "dotenv-rails"
+end
+
+group :development do
+  gem "web-console"
+  gem "listen", "~> 3.3"
+end
+
+group :test do
+  gem "webmock", "~> 3.23"
+  gem "vcr", "~> 6.2"
+end
+
+# Windows does not include zoneinfo files
+gem "tzinfo-data", platforms: %i[mswin mingw x64_mingw jruby]

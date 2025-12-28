@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: shopify_analytics_db
+    environment:
+      POSTGRES_USER: analytics_user
+      POSTGRES_PASSWORD: secure_password_change_me
+      POSTGRES_DB: shopify_analytics_dev
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: shopify_analytics_cache
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Rails API Gateway
+  rails_api:
+    build:
+      context: ./rails_api
+      dockerfile: Dockerfile
+    container_name: shopify_analytics_rails
+    environment:
+      RAILS_ENV: development
+      DATABASE_URL: postgresql://analytics_user:secure_password_change_me@postgres:5432/shopify_analytics_dev
+      REDIS_URL: redis://redis:6379/0
+      PYTHON_SERVICE_URL: http://python_service:8000
+      PYTHON_SERVICE_SECRET: ${PYTHON_SERVICE_SECRET}
+      SHOPIFY_API_KEY: ${SHOPIFY_API_KEY}
+      SHOPIFY_API_SECRET: ${SHOPIFY_API_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      CALLBACK_HOST: http://localhost:3000
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./rails_api:/app
+    command: >
+      sh -c "
+        bundle exec rake db:create db:migrate &&
+        bundle exec puma -c config/puma.rb
+      "
+    networks:
+      - shopify_analytics
+
+  # Python AI Service
+  python_service:
+    build:
+      context: ./python_service
+      dockerfile: Dockerfile
+    container_name: shopify_analytics_ai
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      PYTHON_SERVICE_SECRET: ${PYTHON_SERVICE_SECRET}
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./python_service:/app
+    networks:
+      - shopify_analytics
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  shopify_analytics:
+    driver: bridge
